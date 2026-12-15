@@ -1,6 +1,8 @@
 # Cl-Idna - CL-IDNA is a Internationalized Domain Names in Applications API
 
-Portable library implementing IDNA2008 name translation according to <https://unicode.org/reports/tr46/>.
+Portable library implementing IDNA2008 name translation according to <https://unicode.org/reports/tr46/>
+(UTS #46 revision 33, Unicode 18.0.0 tables from `cl-unicode` 0.3.2). Conformance: every line of
+the official `IdnaTestV2.txt` 18.0.0 (toUnicode, toASCII nontransitional and transitional) passes.
 
 ## Usage
 
@@ -26,12 +28,32 @@ Decoding strings from IDNA notation to unicode text:
      ;; => "نامه‌ای.com"
 
 
+## Errors and options
+
+Processing errors signal `cl-idna:idna-error` with the UTS #46 status codes
+(`idna-error-codes`, e.g. `(:u1)`), the input and the result computed anyway.
+Restarts: `continue` returns that result, `use-value` returns your own value.
+
+     (cl-idna:to-ascii "a_b.com")             ; signals IDNA-ERROR, codes (:U1)
+     (cl-idna:to-ascii "a_b.com" :use-std3-ascii-rules-p nil)  ; => "a_b.com"
+     (handler-bind ((cl-idna:idna-error #'continue))
+       (cl-idna:to-ascii "a_b.com"))          ; => "a_b.com"
+
+Keywords (UTS #46 flags, defaults in brackets): `:transitional-processing-p` [nil],
+`:use-std3-ascii-rules-p` [t], `:check-hyphens-p` [t], `:check-bidi-p` [t],
+`:check-joiners-p` [t], and for `to-ascii` `:verify-dns-length-p` [t].
+Also exported: `idna-map` (mapping step), `punycode-encode` / `punycode-decode`
+(RFC 3492, signal `punycode-error`).
+
+Needs `cl-unicode` 0.3.2 or later (the egao1980 fork on OCI: Unicode 18.0.0 data,
+`joining-type`).
+
 ## Installation
 
 **OCI (cl-repository / cl-stack):**
 
 ```
-ghcr.io/egao1980/cl-systems/cl-idna:0.1.0
+ghcr.io/egao1980/cl-systems/cl-idna:0.2.0
 ```
 
 ```common-lisp
@@ -64,13 +86,8 @@ Not on Quicklisp — that is why stack consumers prefer the OCI pin (and why `eg
 
 ## Publish
 
-Source-only OCI publish is centralized in [`cl-stack-systems`](https://github.com/egao1980/cl-stack-systems)
-(`imports/cl-idna/qlfile` pin + shared `publish.yml`). Packaging metadata lives in the `.asd`
-(`auto-package-spec`):
-
-```bash
-gh workflow run publish.yml -R egao1980/cl-stack-systems -f import=cl-idna
-```
+Source-only OCI publish from this repo (`.github/workflows/publish-checkout.yml`, canned
+`publish-source.yml`); packaging metadata lives in the `.asd`.
 
 ## License
 

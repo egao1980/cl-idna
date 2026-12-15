@@ -7,3 +7,5 @@
 *.x86f
 *~
 .#*
+.cl-repository/
+cl-repo.lock
