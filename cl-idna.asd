@@ -2,7 +2,8 @@
   :version "0.2.0"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("cl-unicode")
+  :depends-on (;; 0.3.2: JOINING-TYPE (CONTEXTJ); 18.0.0 IDNA tables
+               (:version "cl-unicode" "0.3.2"))
   :components ((:module "src"
                 :components
                         ((:file "main"))))
@@ -14,14 +15,14 @@
 (defsystem "cl-idna/tests"
     :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("cl-idna"
-               ;; IdnaTestV2.txt 18.0.0 needs the 18.0.0 IDNA tables
-               (:version "cl-unicode" "0.3.1")
-               "rove")
+  :depends-on ("cl-idna" "rove")
   :components ((:module "tests"
                 :components
                         ((:file "main")
-                         (:static-file "IdnaTestV2.txt" :pathname "data/IdnaTestV2.txt"))))
+                         (:static-file "IdnaTestV2.txt" :pathname "data/IdnaTestV2.txt")
+                         (:static-file "icu-hosts.sexp" :pathname "fixtures/icu-hosts.sexp")
+                         (:static-file "icu-hosts.txt" :pathname "fixtures/icu-hosts.txt")
+                         (:static-file "gen-icu.c" :pathname "fixtures/gen-icu.c"))))
   :description "Test system for cl-idna"
   :perform (test-op (op c)
                     (unless (symbol-call :rove :run c)

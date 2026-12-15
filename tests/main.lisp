@@ -138,6 +138,30 @@ CONTINUE restart on error) and the sorted status codes."
                             :transitional-processing-p t)))
     (ok (null (tally-failures tally)))))
 
+;;; ICU4C 79.1 (Unicode 18.0) uidna_nameToASCII / nameToUnicode with
+;;; nontransitional, STD3, CheckBidi and CheckJoiners, on the host names of
+;;; tests/fixtures/icu-hosts.txt. Generator: tests/fixtures/gen-icu.c.
+
+(defun read-icu-rows ()
+  (with-open-file (in (asdf:system-relative-pathname "cl-idna" "tests/fixtures/icu-hosts.sexp"))
+    (let ((*read-eval* nil))
+      (loop for row = (read in nil) while row collect row))))
+
+(deftest icu4c-hosts
+  (let ((rows (read-icu-rows)))
+    (ok (= 40 (length rows)))
+    (dolist (row rows)
+      (destructuring-bind (source ascii ascii-error-p unicode unicode-error-p) row
+        (let ((source (map 'string #'code-char source)))
+          (multiple-value-bind (output codes) (run-op #'to-ascii source)
+            (ok (eq ascii-error-p (and codes t)) (format nil "to-ascii ~S error ~S" source codes))
+            (unless ascii-error-p
+              (ok (equal (map 'string #'code-char ascii) output) (format nil "to-ascii ~S" source))))
+          (multiple-value-bind (output codes) (run-op #'to-unicode source)
+            (ok (eq unicode-error-p (and codes t)) (format nil "to-unicode ~S error ~S" source codes))
+            (unless unicode-error-p
+              (ok (equal (map 'string #'code-char unicode) output) (format nil "to-unicode ~S" source)))))))))
+
 ;;; Issue #7 regressions and API.
 
 (deftest std3-ascii-rules
@@ -177,7 +201,6 @@ CONTINUE restart on error) and the sorted status codes."
   ;; U+00BD VULGAR FRACTION ONE HALF maps to 1 U+2044 2
   (ok (equal (format nil "1~C2" (code-char #x2044)) (idna-map (string (code-char #xBD)))))
   ;; U+FB00 LATIN SMALL LIGATURE FF maps to ff
-  (ok (equal "ff.de" (to-ascii (format nil "~Cde" (code-char #xFB00)) :verify-dns-length-p nil)))
   (ok (equal "ff.de" (to-ascii (format nil "~C.de" (code-char #xFB00))))))
 
 (deftest idna-error-condition

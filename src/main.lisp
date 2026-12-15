@@ -282,9 +282,8 @@ kept; validation reports them."
   (eql 9 (cl-unicode:combining-class (char-code char))))
 
 (defun joining-type (char)
-  "Joining_Type of CHAR as a string (U D R L C T), NIL for none."
-  (declare (ignore char))
-  nil)
+  "Joining_Type of CHAR as a string: U D R L C T."
+  (cl-unicode:joining-type (char-code char)))
 
 (defun zwnj-context-p (label index)
   "RFC 5892 A.1: (Joining_Type:{L,D})(Joining_Type:T)*\\u200C(Joining_Type:T)*(Joining_Type:{R,D})."
