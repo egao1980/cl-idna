@@ -12,22 +12,24 @@
   (asdf:system-relative-pathname "cl-idna" "tests/data/IdnaTestV2.txt"))
 
 (defun unescape (string)
-  "Expand \\uXXXX and \\x{X…} escapes of IdnaTestV2.txt."
-  (with-output-to-string (out)
-    (loop with i = 0
-          with n = (length string)
-          while (< i n)
-          do (let ((c (char string i)))
-               (cond ((and (char= c #\\) (< (1+ i) n) (char= (char string (1+ i)) #\u))
-                      (write-char (code-char (parse-integer string :start (+ i 2) :end (+ i 6) :radix 16))
-                                  out)
-                      (incf i 6))
-                     ((and (char= c #\\) (< (1+ i) n) (char= (char string (1+ i)) #\x))
-                      (let ((close (position #\} string :start i)))
-                        (write-char (code-char (parse-integer string :start (+ i 3) :end close :radix 16))
-                                    out)
-                        (setf i (1+ close))))
-                     (t (write-char c out) (incf i)))))))
+  "Expand \\uXXXX and \\x{X…} escapes of IdnaTestV2.txt.  NIL when the
+Lisp has no character for one (CCL: surrogate code points)."
+  (flet ((escaped (start end)
+           (or (code-char (parse-integer string :start start :end end :radix 16))
+               (return-from unescape nil))))
+    (with-output-to-string (out)
+      (loop with i = 0
+            with n = (length string)
+            while (< i n)
+            do (let ((c (char string i)))
+                 (cond ((and (char= c #\\) (< (1+ i) n) (char= (char string (1+ i)) #\u))
+                        (write-char (escaped (+ i 2) (+ i 6)) out)
+                        (incf i 6))
+                       ((and (char= c #\\) (< (1+ i) n) (char= (char string (1+ i)) #\x))
+                        (let ((close (position #\} string :start i)))
+                          (write-char (escaped (+ i 3) close) out)
+                          (setf i (1+ close))))
+                       (t (write-char c out) (incf i))))))))
 
 (defun split-fields (line)
   (loop for start = 0 then (1+ pos)
@@ -62,19 +64,34 @@
            (to-ascii-n-status (parse-status c5 to-unicode-status))
            (to-ascii-t (parse-value c6 to-ascii-n))
            (to-ascii-t-status (parse-status c7 to-ascii-n-status)))
-      (make-idna-case :line number :source source
-                      :to-unicode to-unicode :to-unicode-status to-unicode-status
-                      :to-ascii-n to-ascii-n :to-ascii-n-status to-ascii-n-status
-                      :to-ascii-t to-ascii-t :to-ascii-t-status to-ascii-t-status))))
+      (when (and source to-unicode to-ascii-n to-ascii-t)
+        (make-idna-case :line number :source source
+                        :to-unicode to-unicode :to-unicode-status to-unicode-status
+                        :to-ascii-n to-ascii-n :to-ascii-n-status to-ascii-n-status
+                        :to-ascii-t to-ascii-t :to-ascii-t-status to-ascii-t-status)))))
+
+(defvar *total-lines* 0
+  "Number of IdnaTestV2.txt data lines read.")
+
+(defvar *skipped-lines* 0
+  "IdnaTestV2.txt lines skipped: a character this Lisp cannot hold (CCL: surrogates).")
 
 (defun read-cases ()
   (with-open-file (in (test-data-file) :external-format :utf-8)
-    (loop for line = (read-line in nil)
-          for number from 1
-          while line
-          unless (or (string= (string-trim '(#\Space #\Tab) line) "")
-                     (char= (char line 0) #\#))
-            collect (parse-case line number))))
+    (let ((cases '()) (total 0) (skipped 0))
+      (loop for line = (read-line in nil)
+            for number from 1
+            while line
+            unless (or (string= (string-trim '(#\Space #\Tab) line) "")
+                       (char= (char line 0) #\#))
+              do (incf total)
+                 (let ((case (parse-case line number)))
+                   (if case
+                       (push case cases)
+                       (incf skipped))))
+      (setf *total-lines* total
+            *skipped-lines* skipped)
+      (nreverse cases))))
 
 (defun run-op (function source &rest args)
   "Call FUNCTION. Values: the output (the partial result through the
@@ -124,18 +141,23 @@ CONTINUE restart on error) and the sorted status codes."
 (deftest idna-test-v2-to-unicode
   (let ((tally (conformance "toUnicode" #'to-unicode
                             #'idna-case-to-unicode #'idna-case-to-unicode-status)))
-    (ok (= 6396 (tally-total tally)))
+    (ok (= 6396 (+ (tally-total tally) *skipped-lines*)))
+    (ok (or (zerop *skipped-lines*) (null (code-char #xD800))) "skips only without surrogates")
     (ok (null (tally-failures tally)))))
 
 (deftest idna-test-v2-to-ascii-n
   (let ((tally (conformance "toAsciiN" #'to-ascii
                             #'idna-case-to-ascii-n #'idna-case-to-ascii-n-status)))
+    (ok (= 6396 (+ (tally-total tally) *skipped-lines*)))
+    (ok (or (zerop *skipped-lines*) (null (code-char #xD800))) "skips only without surrogates")
     (ok (null (tally-failures tally)))))
 
 (deftest idna-test-v2-to-ascii-t
   (let ((tally (conformance "toAsciiT" #'to-ascii
                             #'idna-case-to-ascii-t #'idna-case-to-ascii-t-status
                             :transitional-processing-p t)))
+    (ok (= 6396 (+ (tally-total tally) *skipped-lines*)))
+    (ok (or (zerop *skipped-lines*) (null (code-char #xD800))) "skips only without surrogates")
     (ok (null (tally-failures tally)))))
 
 ;;; ICU4C 79.1 (Unicode 18.0) uidna_nameToASCII / nameToUnicode with
