@@ -15,7 +15,7 @@
 (defsystem "cl-idna/tests"
     :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("cl-idna" "rove")
+  :depends-on ("cl-idna" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :components ((:module "tests"
                 :components
                         ((:file "main")
